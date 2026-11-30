@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Para ti 🌸</title>
+<style>
+  html,body { margin:0; height:100%; background:#000; overflow:hidden; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; }
+  #titulo, #mensaje { position:fixed; left:0; right:0; text-align:center; color:#fff; pointer-events:none; }
+  #titulo { top:4vh; font:italic clamp(1.6rem,5vw,3rem) Georgia, 'Times New Roman', serif; letter-spacing:.04em;
+            text-shadow:0 0 18px rgba(255,90,140,.7); }
+  #mensaje { bottom:5vh; padding:0 1.5rem; font:italic clamp(1rem,2.6vw,1.5rem) Georgia, serif; color:#ffd3e2; min-height:2.4em; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="titulo"></div>
+<div id="mensaje"></div>
+
+<script>
+/* ========= PERSONALIZA AQUÍ ========= */
+const CONFIG = {
+  titulo:  "Para ti :3",
+  mensaje: "Felices 6 meses mi amor te amo >.<",
+  velocidad: 0.6          // velocidad de giro
+};
+
+
+document.getElementById('titulo').textContent = CONFIG.titulo;
+const msg = document.getElementById('mensaje');
+let mi = 0;
+setTimeout(function escribir(){
+  if (mi < CONFIG.mensaje.length) { msg.textContent += CONFIG.mensaje[mi++]; setTimeout(escribir, 70); }
+}, 1200);
+
+
+const P = { x:[], y:[], z:[], nx:[], ny:[], nz:[], r:[], g:[], b:[] };
+const mix = (a,b,t) => a.map((v,i) => v + (b[i]-v)*Math.max(0,Math.min(1,t)));
+const smooth = (a,b,x) => { const t = Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+
+function push(p, n, c) {
+  const l = Math.hypot(n[0],n[1],n[2]) || 1;
+  P.x.push(p[0]); P.y.push(p[1]); P.z.push(p[2]);
+  P.nx.push(n[0]/l); P.ny.push(n[1]/l); P.nz.push(n[2]/l);
+  P.r.push(c[0]); P.g.push(c[1]); P.b.push(c[2]);
+}
+function surface(nu, nv, fn, colorFn) {
+  const e = 1e-3;
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const u = i/nu, v = -1 + 2*j/nv;
+    const p = fn(u,v), a = fn(u+e,v), b = fn(u,v+e);
+    const du = [a[0]-p[0],a[1]-p[1],a[2]-p[2]], dv = [b[0]-p[0],b[1]-p[1],b[2]-p[2]];
+    const n = [du[1]*dv[2]-du[2]*dv[1], du[2]*dv[0]-du[0]*dv[2], du[0]*dv[1]-du[1]*dv[0]];
+    push(p, n, colorFn(u,v));
+  }
+}
+
+const AMARILLO = [215,225,90], CARMESI = [255,45,105], ROSA = [255,190,215], OSCURO = [150,10,60];
+
+function petalo(phi, th0, kap, L, W) {
+  const cr = Math.cos(phi), sr = Math.sin(phi);
+  return (u, v) => {
+    const th = th0 + kap*u;
+    const r = L*(Math.cos(th0) - Math.cos(th))/kap;
+    const y = L*(Math.sin(th) - Math.sin(th0))/kap;
+    const w = W*Math.sin(Math.PI*Math.pow(Math.max(u,0),0.7));
+    const lat = v*w;
+    const yy = y + 0.35*v*v*w + 0.025*Math.sin(u*20)*v*v;
+    return [cr*r - sr*lat, yy, sr*r + cr*lat];
+  };
+}
+function colorPetalo(phi) {
+  return (u, v) => {
+    let c = mix(AMARILLO, CARMESI, smooth(0.03, 0.35, u));
+    c = mix(c, ROSA, Math.pow(Math.abs(v), 5) * 0.9);
+    if (Math.abs(v) < 0.07 && u > 0.1) c = mix(c, ROSA, 0.6);
+    if (u < 0.65 && Math.sin(u*45 + phi*3) * Math.sin(v*15 + u*9) > 0.82) c = OSCURO;
+    return c;
+  };
+}
+
+
+for (let k = 0; k < 3; k++) {
+  const phi = k * 2*Math.PI/3 + 0.3;
+  surface(70, 28, petalo(phi, 0.55, 2.3, 1.55, 0.42), colorPetalo(phi));
+}
+for (let k = 0; k < 3; k++) {
+  const phi = k * 2*Math.PI/3 + 0.3 + Math.PI/3;
+  surface(70, 30, petalo(phi, 0.45, 2.0, 1.45, 0.52), colorPetalo(phi + 1));
+}
+
+
+for (let k = 0; k < 6; k++) {
+  const phi = k*Math.PI/3 + 0.15, cr = Math.cos(phi), sr = Math.sin(phi);
+  const f = t => [cr*0.85*Math.pow(t,1.3), 0.15 + 0.95*t - 0.55*t*t, sr*0.85*Math.pow(t,1.3)];
+  for (let i = 0; i <= 40; i++) push(f(i/40), [cr,0.3,sr], [235,235,150]);
+  const tip = f(1);
+  for (let i = 0; i < 160; i++) {          
+    const a = Math.random()*Math.PI*2, b = Math.acos(2*Math.random()-1);
+    const o = [Math.sin(b)*Math.cos(a), Math.cos(b), Math.sin(b)*Math.sin(a)];
+    push([tip[0]+o[0]*0.05 - sr*o[1]*0.02, tip[1]+o[1]*0.03, tip[2]+o[2]*0.05], o, [255,150,30]);
+  }
+}
+for (let i = 0; i <= 60; i++) {            
+  const t = i/60;
+  push([0.35*t*t, 0.1 + 1.4*t, 0.0], [1,0,0], [200,230,120]);
+}
+
+
+for (let i = 0; i <= 160; i++) {
+  const s = i/160, y = -0.1 - s*3.6, x = 0.22*Math.sin(s*2.4);
+  for (let a = 0; a < 6; a++) {
+    const t = a*Math.PI/3;
+    push([x + Math.cos(t)*0.06, y, Math.sin(t)*0.06], [Math.cos(t),0,Math.sin(t)], [60,160,80]);
+  }
+}
+function hoja(phi, y0) {
+  const cr = Math.cos(phi), sr = Math.sin(phi);
+  surface(50, 8, (u, v) => {
+    const r = 1.3*u, y = y0 + 0.6*Math.sin(u*2.2) - 0.25*u, w = 0.17*Math.sin(Math.PI*u);
+    return [cr*r - sr*v*w, y, sr*r + cr*v*w];
+  }, (u, v) => mix([30,110,55], [110,200,110], Math.abs(v)*0.5 + u*0.2));
+}
+hoja(0.5, -1.6);
+hoja(3.6, -2.4);
+
+/* ---------- Render ASCII ---------- */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const RAMP = ".,:;-=+*#%@";
+let W, H, cw, ch, cols, rows, dpr;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = W*dpr; cv.height = H*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const fs = Math.max(9, Math.min(14, Math.round(W/90)));
+  ctx.font = `bold ${fs}px Consolas, "Courier New", monospace`;
+  ctx.textBaseline = 'top';
+  cw = ctx.measureText('M').width; ch = fs*1.0;
+  cols = Math.ceil(W/cw); rows = Math.ceil(H/ch);
+  ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+}
+addEventListener('resize', resize); resize();
+
+const L = (() => { const l = Math.hypot(0.4,0.6,1); return [0.4/l,0.6/l,1/l]; })();
+const N = P.x.length;
+const zb = new Float32Array(1), cellZ = [], cellC = [], cellR = [];
+
+function frame(ms) {
+  const t = ms/1000, a = t*CONFIG.velocidad, tilt = 0.5 + 0.08*Math.sin(t*0.7);
+  const ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const S = Math.min(H/6.4, W/4.0), cx = W/2, cy = H/2 + S*0.2;
+
+  const size = cols*rows;
+  if (cellZ.length !== size) { cellZ.length = cellC.length = cellR.length = size; }
+  cellZ.fill(-1e9); cellC.fill(null);
+
+  for (let i = 0; i < N; i++) {
+    const x0 = P.x[i], y0 = P.y[i] + 1.2, z0 = P.z[i];
+    const x1 = x0*ca + z0*sa, z1 = -x0*sa + z0*ca;
+    const y2 = y0*ct - z1*st, z2 = y0*st + z1*ct;
+    const f = 8/(8 - z2);
+    const px = cx + x1*S*f, py = cy - y2*S*f;
+    const c = Math.floor(px/cw), r = Math.floor(py/ch);
+    if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+    const idx = r*cols + c;
+    if (z2 <= cellZ[idx]) continue;
+
+    const nx0 = P.nx[i], ny0 = P.ny[i], nz0 = P.nz[i];
+    const nx1 = nx0*ca + nz0*sa, nz1 = -nx0*sa + nz0*ca;
+    const ny2 = ny0*ct - nz1*st, nz2 = ny0*st + nz1*ct;
+    const d = Math.abs(nx1*L[0] + ny2*L[1] + nz2*L[2]);
+    const b = 0.2 + 0.8*Math.pow(d, 0.8);
+    const k = 0.45 + 0.55*b;
+    cellZ[idx] = z2;
+    cellR[idx] = RAMP[Math.min(RAMP.length-1, Math.floor(b*RAMP.length))];
+    cellC[idx] = `rgb(${P.r[i]*k|0},${P.g[i]*k|0},${P.b[i]*k|0})`;
+  }
+
+ 
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  ctx.fillRect(0,0,W,H);
+  for (let idx = 0; idx < size; idx++) {
+    if (!cellC[idx]) continue;
+    ctx.fillStyle = cellC[idx];
+    ctx.fillText(cellR[idx], (idx % cols)*cw, Math.floor(idx/cols)*ch);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
